@@ -1,0 +1,13 @@
+# Dependency directories
+/backend/__pycache__/
+/backend/venv/
+/frontend/node_modules/
+
+# Environment variables
+.env
+
+# Python specific
+*.pyc
+
+# IDE files (if any)
+.vscode/
