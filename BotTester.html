@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Bot Tester — Bot Detection System</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg:        #080c1a;
+    --surface:   rgba(255,255,255,0.05);
+    --border:    rgba(255,255,255,0.10);
+    --accent:    #a78bfa;
+    --accent2:   #38bdf8;
+    --green:     #4ade80;
+    --orange:    #fbbf24;
+    --red:       #f87171;
+    --text:      #e0e7ff;
+    --muted:     #64748b;
+    --mono:      'Space Mono', monospace;
+    --sans:      'Syne', sans-serif;
+  }
+
+  *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Animated grid background ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(167,139,250,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(167,139,250,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Glow orbs ── */
+  .orb {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(80px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.18;
+  }
+  .orb1 { width:500px; height:500px; background:#a78bfa; top:-150px; left:-150px; animation: drift 12s ease-in-out infinite alternate; }
+  .orb2 { width:400px; height:400px; background:#38bdf8; bottom:-100px; right:-100px; animation: drift 16s ease-in-out infinite alternate-reverse; }
+
+  @keyframes drift {
+    from { transform: translate(0,0); }
+    to   { transform: translate(40px, 30px); }
+  }
+
+  /* ── Layout ── */
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2.5rem 1.5rem 4rem;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 3rem;
+    animation: fadeDown 0.6s ease both;
+  }
+
+  .header-icon {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: grid; place-items: center;
+    font-size: 1.3rem;
+    flex-shrink: 0;
+  }
+
+  header h1 {
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  header h1 span { color: var(--accent); }
+
+  .badge {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--muted);
+    background: var(--surface);
+  }
+
+  /* ── Grid ── */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+  }
+
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+
+  .full { grid-column: 1 / -1; }
+
+  /* ── Panel ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.6rem;
+    backdrop-filter: blur(14px);
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .panel:nth-child(2) { animation-delay: 0.05s; }
+  .panel:nth-child(3) { animation-delay: 0.10s; }
+  .panel:nth-child(4) { animation-delay: 0.15s; }
+
+  .panel-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.78rem;
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 1.2rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-title .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-purple { background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .dot-blue   { background: var(--accent2); box-shadow: 0 0 6px var(--accent2); }
+  .dot-green  { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot-red    { background: var(--red); box-shadow: 0 0 6px var(--red); }
+
+  /* ── Form elements ── */
+  label {
+    display: block;
+    font-size: 0.75rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+    margin-top: 1rem;
+  }
+  label:first-of-type { margin-top: 0; }
+
+  input[type="text"], input[type="url"], input[type="number"], select {
+    width: 100%;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    padding: 9px 12px;
+    transition: border-color 0.2s;
+    outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  select option { background: #111827; }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+
+  /* ── Buttons ── */
+  .btn-primary {
+    width: 100%;
+    margin-top: 1.2rem;
+    padding: 11px;
+    border: none;
+    border-radius: 9px;
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: transform 0.1s, filter 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-primary:active { transform: scale(0.98); }
+
+  .btn-trusted {
+    background: linear-gradient(135deg, #7c3aed, var(--accent));
+    color: #fff;
+  }
+  .btn-malicious {
+    background: linear-gradient(135deg, #b91c1c, var(--red));
+    color: #fff;
+  }
+  .btn-invalid {
+    background: linear-gradient(135deg, #374151, #6b7280);
+    color: #fff;
+  }
+  .btn-clear {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    padding: 5px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .btn-clear:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── Spinner inside button ── */
+  .btn-primary .spinner {
+    display: none;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.6s linear infinite;
+    margin: 0 auto;
+  }
+  .btn-primary.loading .btn-label { display: none; }
+  .btn-primary.loading .spinner  { display: block; }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Status bar ── */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    margin-top: 1rem;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid var(--border);
+    min-height: 42px;
+    transition: border-color 0.3s;
+  }
+  .status-bar.success { border-color: rgba(74,222,128,0.4); }
+  .status-bar.error   { border-color: rgba(248,113,113,0.4); }
+  .status-bar.warning { border-color: rgba(251,191,36,0.4); }
+  .status-bar.info    { border-color: rgba(56,189,248,0.4); }
+
+  .status-icon { font-size: 1rem; flex-shrink: 0; }
+  .status-text { flex: 1; }
+
+  /* ── Classification chip ── */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    animation: popIn 0.25s ease;
+  }
+  .chip-human   { background: rgba(74,222,128,0.15); color: var(--green); border: 1px solid rgba(74,222,128,0.3); }
+  .chip-trusted { background: rgba(251,191,36,0.15); color: var(--orange); border: 1px solid rgba(251,191,36,0.3); }
+  .chip-mal     { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
+  .chip-invalid { background: rgba(100,116,139,0.15); color: var(--muted); border: 1px solid rgba(100,116,139,0.3); }
+
+  @keyframes popIn {
+    from { transform: scale(0.8); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+
+  /* ── Log console ── */
+  .log-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.8rem;
+  }
+
+  .log-console {
+    background: rgba(0,0,0,0.35);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem;
+    height: 280px;
+    overflow-y: auto;
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    line-height: 1.7;
+    scroll-behavior: smooth;
+  }
+
+  .log-console::-webkit-scrollbar { width: 4px; }
+  .log-console::-webkit-scrollbar-track { background: transparent; }
+  .log-console::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .log-line {
+    display: flex;
+    gap: 0.8rem;
+    padding: 2px 0;
+    animation: fadeIn 0.2s ease;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+  }
+
+  .log-line:last-child { border-bottom: none; }
+
+  .log-time { color: var(--muted); flex-shrink: 0; }
+  .log-msg  { flex: 1; }
+  .log-success { color: var(--green); }
+  .log-error   { color: var(--red); }
+  .log-warning { color: var(--orange); }
+  .log-info    { color: var(--accent2); }
+  .log-muted   { color: var(--muted); }
+
+  /* ── Stats row ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.8rem;
+    margin-bottom: 1.5rem;
+    animation: fadeDown 0.5s ease both;
+  }
+  @media (max-width: 700px) { .stats-row { grid-template-columns: repeat(2,1fr); } }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1rem;
+    text-align: center;
+    backdrop-filter: blur(10px);
+    transition: border-color 0.3s;
+  }
+  .stat-card:hover { border-color: rgba(167,139,250,0.3); }
+
+  .stat-num {
+    font-size: 1.8rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 0.3rem;
+    transition: color 0.3s;
+  }
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  /* ── Payload preview ── */
+  .payload-box {
+    background: rgba(0,0,0,0.3);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.8rem;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    line-height: 1.6;
+    color: var(--muted);
+    max-height: 140px;
+    overflow-y: auto;
+    margin-top: 0.8rem;
+    white-space: pre;
+  }
+  .payload-box .key   { color: var(--accent2); }
+  .payload-box .val   { color: var(--text); }
+  .payload-box .val1  { color: var(--green); }
+
+  /* ── Toggle ── */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 1rem;
+  }
+  .toggle-label { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+
+  .toggle {
+    position: relative;
+    width: 40px; height: 22px;
+    flex-shrink: 0;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0;
+    background: rgba(255,255,255,0.1);
+    border-radius: 22px;
+    cursor: pointer;
+    transition: background 0.3s;
+    border: 1px solid var(--border);
+  }
+  .slider::before {
+    content: '';
+    position: absolute;
+    width: 14px; height: 14px;
+    left: 3px; top: 3px;
+    background: var(--muted);
+    border-radius: 50%;
+    transition: transform 0.3s, background 0.3s;
+  }
+  .toggle input:checked + .slider { background: rgba(167,139,250,0.3); border-color: var(--accent); }
+  .toggle input:checked + .slider::before { transform: translateX(18px); background: var(--accent); }
+
+  /* ── Animations ── */
+  @keyframes fadeUp   { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+  @keyframes fadeDown { from { opacity:0; transform:translateY(-10px); } to { opacity:1; transform:none; } }
+  @keyframes fadeIn   { from { opacity:0; } to { opacity:1; } }
+
+  /* ── Divider ── */
+  .divider { height:1px; background: var(--border); margin: 1rem 0; }
+
+  /* ── Detection Score Panel ── */
+  .score-empty {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-align: center;
+    padding: 1.5rem 0;
+  }
+
+  .score-result-label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1rem;
+    padding-bottom: 0.8rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .score-verdict {
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .score-ts {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+  }
+
+  .score-bars { display: flex; flex-direction: column; gap: 0.9rem; }
+
+  .score-row { display: flex; flex-direction: column; gap: 4px; }
+  .score-row-header {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+  }
+  .score-row-name { color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
+  .score-row-pct  { font-weight: 700; }
+
+  .score-track {
+    height: 10px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .score-fill {
+    height: 100%;
+    border-radius: 5px;
+    width: 0%;
+    transition: width 0.6s cubic-bezier(0.4,0,0.2,1);
+  }
+  .score-fill-human   { background: linear-gradient(90deg,#16a34a,var(--green)); }
+  .score-fill-trusted { background: linear-gradient(90deg,#b45309,var(--orange)); }
+  .score-fill-mal     { background: linear-gradient(90deg,#b91c1c,var(--red)); }
+
+  /* ── Score History List ── */
+  .history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-height: 340px;
+    overflow-y: auto;
+    padding-right: 4px;
+  }
+  .history-list::-webkit-scrollbar { width: 4px; }
+  .history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .history-item {
+    background: rgba(0,0,0,0.2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    animation: fadeUp 0.25s ease both;
+  }
+  .history-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .history-item-verdict {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .history-item-time {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    color: var(--muted);
+  }
+  .history-score-pills {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .h-pill {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+  }
+  .h-pill-human   { background: rgba(74,222,128,0.1);  color: var(--green);  border-color: rgba(74,222,128,0.25); }
+  .h-pill-trusted { background: rgba(251,191,36,0.1);  color: var(--orange); border-color: rgba(251,191,36,0.25); }
+  .h-pill-mal     { background: rgba(248,113,113,0.1); color: var(--red);    border-color: rgba(248,113,113,0.25); }
+  .h-pill.winner  { font-weight: 700; filter: brightness(1.3); border-width: 1.5px; }
+
+  /* ── Behaviour Threshold Table ── */
+  .thresh-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 0.73rem;
+    margin-top: 0.4rem;
+  }
+  .thresh-table thead th {
+    padding: 8px 10px;
+    text-align: center;
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .thresh-table thead th:first-child { text-align: left; }
+  .thresh-table tbody tr { border-bottom: 1px solid rgba(255,255,255,0.04); transition: background 0.15s; }
+  .thresh-table tbody tr:last-child { border-bottom: none; }
+  .thresh-table tbody tr:hover { background: rgba(255,255,255,0.03); }
+  .thresh-table td {
+    padding: 7px 10px;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .thresh-table td:first-child { text-align: left; color: var(--accent2); }
+
+  .thresh-range {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-size: 0.68rem;
+    background: rgba(255,255,255,0.05);
+    color: var(--muted);
+    border: 1px solid transparent;
+    transition: all 0.25s;
+    min-width: 80px;
+  }
+  .thresh-range.match-human   { background: rgba(74,222,128,0.15);  color: var(--green);  border-color: rgba(74,222,128,0.4);  font-weight: 700; }
+  .thresh-range.match-trusted { background: rgba(251,191,36,0.15);  color: var(--orange); border-color: rgba(251,191,36,0.4);  font-weight: 700; }
+  .thresh-range.match-mal     { background: rgba(248,113,113,0.15); color: var(--red);    border-color: rgba(248,113,113,0.4); font-weight: 700; }
+
+  .current-val-cell { color: var(--text); font-weight: 700; }
+
+  .thresh-col-human   { color: var(--green); }
+  .thresh-col-trusted { color: var(--orange); }
+  .thresh-col-mal     { color: var(--red); }
+</style>
+</head>
+<body>
+
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="header-icon">🤖</div>
+    <div>
+      <h1>Bot <span>Tester</span></h1>
+      <div style="font-size:0.75rem; color:var(--muted); font-family:var(--mono);">Bot Detection System — Test Console</div>
+    </div>
+    <span class="badge">v1.0 · local</span>
+  </header>
+
+  <!-- Stats Row -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-num" id="stat-total" style="color:var(--accent)">0</div>
+      <div class="stat-label">Total Sent</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="stat-trusted" style="color:var(--orange)">0</div>
+      <div class="stat-label">Trusted Bot</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="stat-malicious" style="color:var(--red)">0</div>
+      <div class="stat-label">Malicious</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="stat-invalid" style="color:var(--muted)">0</div>
+      <div class="stat-label">Invalid Token</div>
+    </div>
+  </div>
+
+  <div class="grid">
+
+    <!-- ── Manual Control Panel ── -->
+    <div class="panel full">
+      <div class="panel-title">
+        <span class="dot dot-purple"></span>
+        Manual Request Control
+      </div>
+
+      <!-- Row 1: URL + Token -->
+      <div class="row2">
+        <div>
+          <label>Backend URL</label>
+          <input type="url" id="mc-url" value="http://localhost:8000" />
+        </div>
+        <div>
+          <label>Bot Token <span style="color:var(--muted);font-size:0.65rem;">(optional — leave blank for no-token)</span></label>
+          <input type="text" id="mc-token" placeholder="Paste JWT token or leave blank…" />
+        </div>
+      </div>
+
+      <!-- Row 2: Feature Fields -->
+      <div style="display:grid; grid-template-columns:repeat(5,1fr); gap:0.8rem; margin-top:1rem;">
+        <div>
+          <label>webdriver</label>
+          <select id="mc-webdriver">
+            <option value="1">1 — Bot</option>
+            <option value="0">0 — Human</option>
+          </select>
+        </div>
+        <div>
+          <label>plugins</label>
+          <input type="number" id="mc-plugins" value="0" min="0" max="20" />
+        </div>
+        <div>
+          <label>mouse_entropy</label>
+          <input type="number" id="mc-entropy" value="0.05" step="0.01" min="0" max="5" />
+        </div>
+        <div>
+          <label>mouse_velocity_var</label>
+          <input type="number" id="mc-vel" value="0.03" step="0.01" min="0" max="5" />
+        </div>
+        <div>
+          <label>typing_jitter</label>
+          <input type="number" id="mc-jitter" value="0.05" step="0.01" min="0" max="5" />
+        </div>
+        <div>
+          <label>clicks</label>
+          <input type="number" id="mc-clicks" value="12" min="0" max="200" />
+        </div>
+        <div>
+          <label>scrolls</label>
+          <input type="number" id="mc-scrolls" value="2" min="0" max="100" />
+        </div>
+        <div>
+          <label>idle_mean (ms)</label>
+          <input type="number" id="mc-idle" value="20" min="0" max="5000" />
+        </div>
+        <div>
+          <label>api_key_valid</label>
+          <select id="mc-apikey">
+            <option value="0">0 — No key</option>
+            <option value="1">1 — Valid key</option>
+          </select>
+        </div>
+        <div>
+          <label>touches</label>
+          <input type="number" id="mc-touches" value="0" min="0" max="100" />
+        </div>
+      </div>
+
+      <!-- Send Button -->
+      <button class="btn-primary btn-trusted" id="mc-btn" onclick="sendManual()" style="margin-top:1.2rem;">
+        <span class="btn-label">🚀 Send Request</span>
+        <div class="spinner"></div>
+      </button>
+
+      <div class="status-bar" id="mc-status">
+        <span class="status-icon">💤</span>
+        <span class="status-text" style="color:var(--muted)">Fill in the fields and hit Send.</span>
+      </div>
+    </div>
+
+    <!-- ── Payload Preview ── -->
+    <div class="panel">
+      <div class="panel-title">
+        <span class="dot dot-blue"></span>
+        Last Payload Sent
+      </div>
+      <div class="payload-box" id="payload-preview">// No payload sent yet</div>
+    </div>
+
+    <!-- ── Detection Score Panel ── -->
+    <div class="panel">
+      <div class="panel-title">
+        <span class="dot dot-green"></span>
+        Detection Score — Last Result
+      </div>
+      <div id="score-panel">
+        <div class="score-empty">No result yet — hit Send Request</div>
+      </div>
+    </div>
+
+    <!-- ── Score History ── -->
+    <div class="panel full">
+      <div class="panel-title" style="justify-content:space-between;">
+        <span style="display:flex;align-items:center;gap:0.6rem;">
+          <span class="dot dot-purple"></span>
+          Detection Score History
+        </span>
+        <button class="btn-clear" onclick="clearHistory()">Clear</button>
+      </div>
+      <div class="history-list" id="history-list">
+        <div class="score-empty">Score history will appear here after each request.</div>
+      </div>
+    </div>
+
+    <!-- ── Behaviour Threshold Table ── -->
+    <div class="panel full">
+      <div class="panel-title">
+        <span class="dot dot-purple"></span>
+        Behaviour Threshold Reference
+        <span style="margin-left:auto;font-size:0.65rem;color:var(--muted)">Highlighted cell = current input matches that class range</span>
+      </div>
+      <table class="thresh-table">
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th>Current Value</th>
+            <th class="thresh-col-human">🟢 Human</th>
+            <th class="thresh-col-trusted">🟠 Trusted Bot</th>
+            <th class="thresh-col-mal">🔴 Malicious Bot</th>
+          </tr>
+        </thead>
+        <tbody id="thresh-tbody">
+          <!-- filled by JS -->
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ── Live Log ── -->
+    <div class="panel full">
+      <div class="log-header">
+        <div class="panel-title" style="margin:0; border:none; padding:0;">
+          <span class="dot dot-blue"></span>
+          Live Request Log
+        </div>
+        <button class="btn-clear" onclick="clearLog()">Clear</button>
+      </div>
+      <div class="log-console" id="log"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // ── State ──
+  const stats = { total: 0, trusted: 0, malicious: 0, invalid: 0 };
+  const scoreHistory = [];
+
+  // ── Score helpers ──
+  // Compute a 0–100 detection score per class from current field values
+  // by counting how many features match that class's threshold ranges.
+  function computeScores() {
+    let counts = { human: 0, trusted: 0, mal: 0 };
+    THRESHOLDS.forEach(row => {
+      const el = document.getElementById(row.id);
+      if (!el) return;
+      const val = row.fmt === 'float' ? parseFloat(el.value) : parseInt(el.value);
+      if (isNaN(val)) return;
+      if (inRange(val, row.human))   counts.human++;
+      if (inRange(val, row.trusted)) counts.trusted++;
+      if (inRange(val, row.mal))     counts.mal++;
+    });
+    const total = THRESHOLDS.length;
+    return {
+      human:   Math.round((counts.human   / total) * 100),
+      trusted: Math.round((counts.trusted / total) * 100),
+      mal:     Math.round((counts.mal     / total) * 100),
+    };
+  }
+
+  function renderScorePanel(scores, classification) {
+    const classNames = { 0:'human', 1:'mal', 2:'trusted', 3:'invalid' };
+    const winner = classNames[classification] ?? 'invalid';
+    const labelMap2 = { human:'🟢 Human', trusted:'🟠 Trusted Bot', mal:'🔴 Malicious Bot', invalid:'❌ Invalid' };
+    const colorMap  = { human:'var(--green)', trusted:'var(--orange)', mal:'var(--red)', invalid:'var(--muted)' };
+
+    document.getElementById('score-panel').innerHTML = `
+      <div class="score-result-label">
+        <span class="score-verdict" style="color:${colorMap[winner]}">${labelMap2[winner]}</span>
+        <span class="score-ts">${now()}</span>
+      </div>
+      <div class="score-bars">
+        ${['human','trusted','mal'].map(k => `
+          <div class="score-row">
+            <div class="score-row-header">
+              <span class="score-row-name">${labelMap2[k]}</span>
+              <span class="score-row-pct" style="color:${colorMap[k]}">${scores[k]}%</span>
+            </div>
+            <div class="score-track">
+              <div class="score-fill score-fill-${k}" id="sf-${k}" style="width:0%"></div>
+            </div>
+          </div>
+        `).join('')}
+      </div>`;
+
+    // Animate bars after DOM update
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      ['human','trusted','mal'].forEach(k => {
+        const el = document.getElementById(`sf-${k}`);
+        if (el) el.style.width = scores[k] + '%';
+      });
+    }));
+  }
+
+  function addHistoryItem(scores, classification) {
+    const classNames = { 0:'human', 1:'mal', 2:'trusted', 3:'invalid' };
+    const winner = classNames[classification] ?? 'invalid';
+    const labelMap2 = { human:'🟢 Human', trusted:'🟠 Trusted Bot', mal:'🔴 Malicious Bot', invalid:'❌ Invalid' };
+    const colorMap  = { human:'var(--green)', trusted:'var(--orange)', mal:'var(--red)', invalid:'var(--muted)' };
+
+    const list = document.getElementById('history-list');
+    // Clear placeholder
+    if (list.querySelector('.score-empty')) list.innerHTML = '';
+
+    const item = document.createElement('div');
+    item.className = 'history-item';
+    item.innerHTML = `
+      <div class="history-item-header">
+        <span class="history-item-verdict" style="color:${colorMap[winner]}">${labelMap2[winner]}</span>
+        <span class="history-item-time">#${scoreHistory.length + 1} · ${now()}</span>
+      </div>
+      <div class="history-score-pills">
+        ${['human','trusted','mal'].map(k => `
+          <span class="h-pill h-pill-${k}${k === winner ? ' winner' : ''}">
+            ${labelMap2[k].split(' ').slice(1).join(' ')}: ${scores[k]}%
+          </span>`).join('')}
+      </div>`;
+
+    list.insertBefore(item, list.firstChild);
+    scoreHistory.push({ scores, classification, time: now() });
+
+    // Cap at 50 items
+    while (list.children.length > 50) list.removeChild(list.lastChild);
+  }
+
+  function clearHistory() {
+    document.getElementById('history-list').innerHTML =
+      '<div class="score-empty">Score history will appear here after each request.</div>';
+    scoreHistory.length = 0;
+  }
+
+  // ── Behaviour Thresholds (from train_model.py synthetic data ranges) ──
+  // Each entry: { label, id, human: [min,max], trusted: [min,max], mal: [min,max], fmt }
+  const THRESHOLDS = [
+    { label: 'webdriver',          id: 'mc-webdriver', fmt: 'int',
+      human:   [0, 0],   trusted: [1, 1],   mal: [1, 1] },
+    { label: 'plugins',            id: 'mc-plugins',   fmt: 'int',
+      human:   [2, 10],  trusted: [0, 2],   mal: [0, 2] },
+    { label: 'mouse_entropy',      id: 'mc-entropy',   fmt: 'float',
+      human:   [0.5, 1.5], trusted: [0.0, 0.3], mal: [0.0, 0.3] },
+    { label: 'mouse_velocity_var', id: 'mc-vel',       fmt: 'float',
+      human:   [0.2, 1.0], trusted: [0.0, 0.1], mal: [0.0, 0.1] },
+    { label: 'typing_jitter',      id: 'mc-jitter',    fmt: 'float',
+      human:   [0.2, 1.0], trusted: [0.0, 0.2], mal: [0.0, 0.2] },
+    { label: 'clicks',             id: 'mc-clicks',    fmt: 'int',
+      human:   [1, 12],  trusted: [5, 20],  mal: [5, 20] },
+    { label: 'scrolls',            id: 'mc-scrolls',   fmt: 'int',
+      human:   [1, 8],   trusted: [0, 5],   mal: [0, 5] },
+    { label: 'touches',            id: 'mc-touches',   fmt: 'int',
+      human:   [0, 1],   trusted: [0, 0],   mal: [0, 0] },
+    { label: 'idle_mean (ms)',     id: 'mc-idle',      fmt: 'float',
+      human:   [400, 1200], trusted: [30, 70], mal: [30, 70] },
+    { label: 'api_key_valid',      id: 'mc-apikey',    fmt: 'int',
+      human:   [1, 1],   trusted: [0, 0],   mal: [0, 0] },
+  ];
+
+  function inRange(val, range) {
+    return val >= range[0] && val <= range[1];
+  }
+
+  function fmtRange(range, fmt) {
+    if (fmt === 'float') return `${range[0].toFixed(1)} – ${range[1].toFixed(1)}`;
+    return `${range[0]} – ${range[1]}`;
+  }
+
+  function buildThresholdTable() {
+    const tbody = document.getElementById('thresh-tbody');
+    tbody.innerHTML = '';
+    THRESHOLDS.forEach(row => {
+      const tr = document.createElement('tr');
+      tr.id = `trow-${row.id}`;
+      tr.innerHTML = `
+        <td>${row.label}</td>
+        <td class="current-val-cell" id="tval-${row.id}">—</td>
+        <td><span class="thresh-range" id="tr-human-${row.id}">${fmtRange(row.human, row.fmt)}</span></td>
+        <td><span class="thresh-range" id="tr-trusted-${row.id}">${fmtRange(row.trusted, row.fmt)}</span></td>
+        <td><span class="thresh-range" id="tr-mal-${row.id}">${fmtRange(row.mal, row.fmt)}</span></td>
+      `;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function refreshThresholdTable() {
+    THRESHOLDS.forEach(row => {
+      const el = document.getElementById(row.id);
+      if (!el) return;
+      const raw = el.tagName === 'SELECT' ? el.value : el.value;
+      const val = row.fmt === 'float' ? parseFloat(raw) : parseInt(raw);
+      if (isNaN(val)) return;
+
+      document.getElementById(`tval-${row.id}`).textContent =
+        row.fmt === 'float' ? val.toFixed(3) : val;
+
+      ['human','trusted','mal'].forEach(cls => {
+        const cell = document.getElementById(`tr-${cls}-${row.id}`);
+        cell.className = 'thresh-range' + (inRange(val, row[cls]) ? ` match-${cls}` : '');
+      });
+    });
+  }
+
+  // Wire live refresh to every input change
+  function attachThresholdListeners() {
+    THRESHOLDS.forEach(row => {
+      const el = document.getElementById(row.id);
+      if (el) el.addEventListener('input', refreshThresholdTable);
+    });
+  }
+
+  buildThresholdTable();
+  // Defer listener attach until DOM is ready
+  window.addEventListener('DOMContentLoaded', () => {
+    attachThresholdListeners();
+    refreshThresholdTable();
+  });
+
+  // ── Utilities ──
+  function uuid() {
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+      const r = Math.random() * 16 | 0;
+      return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+    });
+  }
+
+  function rand(min, max, dec = 4) {
+    return parseFloat((Math.random() * (max - min) + min).toFixed(dec));
+  }
+
+  function now() {
+    return new Date().toLocaleTimeString('en-IN', { hour12: false });
+  }
+
+  function log(msg, type = 'info') {
+    const el = document.getElementById('log');
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.innerHTML = `<span class="log-time">${now()}</span><span class="log-msg log-${type}">${msg}</span>`;
+    el.appendChild(line);
+    el.scrollTop = el.scrollHeight;
+    // Keep max 200 lines
+    while (el.children.length > 200) el.removeChild(el.firstChild);
+  }
+
+  function clearLog() {
+    document.getElementById('log').innerHTML = '';
+    log('Log cleared.', 'muted');
+  }
+
+  function setStatus(id, icon, text, type = '') {
+    const el = document.getElementById(id);
+    el.className = `status-bar ${type}`;
+    el.innerHTML = `<span class="status-icon">${icon}</span><span class="status-text">${text}</span>`;
+  }
+
+  function setLoading(btnId, loading) {
+    document.getElementById(btnId).classList.toggle('loading', loading);
+  }
+
+  function updateStats() {
+    document.getElementById('stat-total').textContent    = stats.total;
+    document.getElementById('stat-trusted').textContent  = stats.trusted;
+    document.getElementById('stat-malicious').textContent = stats.malicious;
+    document.getElementById('stat-invalid').textContent  = stats.invalid;
+  }
+
+  function labelMap(code) {
+    const map = { 0: '🟢 Human', 1: '🔴 Malicious Bot', 2: '🟠 Trusted Bot', 3: '❌ Invalid Token' };
+    return map[code] ?? '❓ Unknown';
+  }
+
+  function chipClass(code) {
+    return ['chip-human','chip-mal','chip-trusted','chip-invalid'][code] ?? 'chip-invalid';
+  }
+
+  function showPayload(obj) {
+    const lines = JSON.stringify(obj, null, 2)
+      .replace(/"([^"]+)":/g, '<span class="key">"$1"</span>:')
+      .replace(/: (true|false|\d+\.?\d*)/g, ': <span class="val1">$1</span>')
+      .replace(/: "([^"]*)"/g, ': <span class="val">"$1"</span>');
+    document.getElementById('payload-preview').innerHTML = lines;
+  }
+
+  // ── Manual Control ──
+  async function sendManual() {
+    const url   = document.getElementById('mc-url').value.trim();
+    const token = document.getElementById('mc-token').value.trim();
+
+    const payload = {
+      session_id:         uuid(),
+      webdriver:          parseInt(document.getElementById('mc-webdriver').value),
+      plugins:            parseInt(document.getElementById('mc-plugins').value) || 0,
+      mouse_entropy:      parseFloat(document.getElementById('mc-entropy').value) || 0,
+      mouse_velocity_var: parseFloat(document.getElementById('mc-vel').value) || 0,
+      typing_jitter:      parseFloat(document.getElementById('mc-jitter').value) || 0,
+      clicks:             parseInt(document.getElementById('mc-clicks').value) || 0,
+      scrolls:            parseInt(document.getElementById('mc-scrolls').value) || 0,
+      touches:            parseInt(document.getElementById('mc-touches').value) || 0,
+      idle_mean:          parseFloat(document.getElementById('mc-idle').value) || 0,
+      api_key_valid:      parseInt(document.getElementById('mc-apikey').value),
+    };
+
+    setLoading('mc-btn', true);
+    showPayload(payload);
+
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = token.startsWith('Bearer') ? token : `Bearer ${token}`;
+
+    try {
+      const res  = await fetch(`${url}/collect`, { method: 'POST', headers, body: JSON.stringify(payload) });
+      const data = await res.json();
+
+      if (res.ok) {
+        const label = labelMap(data.classification);
+        const cls   = chipClass(data.classification);
+        setStatus('mc-status', '✅', `Classified as: <span class="chip ${cls}">${label}</span>`, 'success');
+        log(`🚀 Manual → ${label} ${token ? '(with token)' : '(no token)'}`, 'info');
+        stats.total++;
+        if (data.classification === 1) stats.malicious++;
+        else if (data.classification === 2) stats.trusted++;
+        else if (data.classification === 3) stats.invalid++;
+        updateStats();
+
+        // ── Detection scores ──
+        const scores = computeScores();
+        renderScorePanel(scores, data.classification);
+        addHistoryItem(scores, data.classification);
+        log(`📊 Scores → Human: ${scores.human}% | Trusted: ${scores.trusted}% | Malicious: ${scores.mal}%`, 'muted');
+      } else if (res.status === 429) {
+        setStatus('mc-status', '⚠️', `Rate limited! ${data.detail}`, 'warning');
+        log(`⚠️ Manual → Rate Limited (429)`, 'warning');
+      } else {
+        setStatus('mc-status', '❌', `Error ${res.status}: ${data.detail || 'Unknown'}`, 'error');
+        log(`❌ Manual → ${res.status}: ${JSON.stringify(data)}`, 'error');
+      }
+    } catch (e) {
+      setStatus('mc-status', '❌', 'Connection failed. Is backend running?', 'error');
+      log(`❌ Manual → ${e.message}`, 'error');
+    } finally {
+      setLoading('mc-btn', false);
+    }
+  }
+
+  // ── Init ──
+  log('🚀 Bot Tester initialized. Backend: http://localhost:8000', 'info');
+  log('📋 Fill in the feature fields and hit Send Request.', 'muted');
+</script>
+</body>
+</html>
