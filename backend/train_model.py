@@ -57,15 +57,15 @@ def generate_synthetic(n=10000, seed=42):
         row = {
             "webdriver": 1,
             "plugins": np.random.randint(0, 2),
-            "mouse_entropy": np.random.uniform(0.1, 0.5),
-            "mouse_velocity_var": np.random.uniform(0.1, 0.5),
-            "typing_jitter": np.random.uniform(0.1, 0.5),
-            "clicks": np.random.randint(0, 5),
-            "scrolls": np.random.randint(0, 3),
+            "mouse_entropy": np.random.uniform(0.0, 0.3),
+            "mouse_velocity_var": np.random.uniform(0.0, 0.1),
+            "typing_jitter": np.random.uniform(0.0, 0.2),
+            "clicks": np.random.randint(5, 20),
+            "scrolls": np.random.randint(0, 5),
             "touches": 0,
-            "idle_mean": np.random.normal(100, 50),
-            "api_key_valid": 1, # Has a valid key
-            "label": 2 # Trusted Bot
+            "idle_mean": np.random.normal(50, 20),
+            "api_key_valid": 0,
+            "label": 1  # Malicious Bot
         }
         data.append(row)
 
@@ -94,7 +94,6 @@ def train():
         n_estimators=200,
         max_depth=6,
         learning_rate=0.08,
-        use_label_encoder=False,
         eval_metric="mlogloss",
     )
     
@@ -103,8 +102,13 @@ def train():
 
     print("Evaluating model...")
     predictions = model.predict(X_test)
+    predictions = np.argmax(predictions, axis=1) if len(predictions.shape) > 1 else predictions
     accuracy = accuracy_score(y_test, predictions)
-    report = classification_report(y_test, predictions)
+    report = classification_report(
+    y_test, predictions,
+    target_names=["Human", "Malicious Bot", "Trusted Bot"],
+    labels=[0, 1, 2]
+)
     
     print(f"\nModel Accuracy: {accuracy:.4f}")
     print("\nClassification Report:\n", report)

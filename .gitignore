@@ -1,13 +1,16 @@
-# Dependency directories
-/backend/__pycache__/
-/backend/venv/
-/frontend/node_modules/
+# Backend
+backend/node_modules/
+backend/.env
+backend/__pycache__/
+backend/*.pyc
 
-# Environment variables
-.env
+# Frontend
+frontend/node_modules/
+frontend/.env
+frontend/.env.local
+frontend/dist/
+frontend/build/
 
-# Python specific
-*.pyc
-
-# IDE files (if any)
-.vscode/
+# General
+.DS_Store
+*.log
